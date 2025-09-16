@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>لعبة: صح أم خطأ</title>
+  <style>
+    :root{ --bg:#0f1724; --card:#0b1220; --accent:#06b6d4; --good:#16a34a; --bad:#ef4444; --glass: rgba(255,255,255,0.04); }
+    *{box-sizing:border-box;font-family: 'Segoe UI', Tahoma, Arial, sans-serif}
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,#071428 0%, #071a2a 60%);color:#e6eef6}
+    .wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+    .card{width:100%;max-width:720px;background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02));border-radius:14px;padding:22px;box-shadow:0 8px 30px rgba(2,6,23,0.6);backdrop-filter: blur(6px);} 
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+    h1{font-size:20px;margin:0}
+    .meta{font-size:13px;opacity:0.9}
+    .question-area{background:var(--card);padding:18px;border-radius:10px;margin-top:10px}
+    .q-text{font-size:18px;line-height:1.5;margin-bottom:12px}
+    .controls{display:flex;gap:12px}
+    .btn{flex:1;padding:12px;border-radius:10px;font-weight:600;border:0;cursor:pointer;transition:transform .06s ease, box-shadow .06s;box-shadow:0 6px 18px rgba(2,6,23,0.5);}
+    .btn:active{transform:translateY(2px)}
+    .btn-true{background:linear-gradient(90deg, rgba(255,255,255,0.02), rgba(6,182,212,0.06));color:var(--accent);}
+    .btn-false{background:linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));color:#ffd9d9}
+    .progress{height:10px;background:var(--glass);border-radius:999px;overflow:hidden;margin-top:14px}
+    .progress > i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--accent), #8b5cf6);transition:width .5s ease}
+    .status{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:13px}
+    .feedback{margin-top:12px;padding:10px;border-radius:8px;display:none}
+    .feedback.good{background: rgba(22,163,74,0.12);color:var(--good);display:block}
+    .feedback.bad{background: rgba(239,68,68,0.08);color:var(--bad);display:block}
+    .footer{display:flex;justify-content:space-between;align-items:center;margin-top:16px}
+    .small{font-size:13px;opacity:0.9}
+    .ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:8px 12px;border-radius:8px;color:inherit;cursor:pointer}
+    .center{display:flex;align-items:center;gap:10px}
+    .end-screen{display:none;flex-direction:column;align-items:center;gap:12px;padding:16px}
+    .big-score{font-size:42px;font-weight:800}
+    @media (max-width:520px){.q-text{font-size:16px}.btn{padding:10px}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <header>
+        <div>
+          <h1>لعبة: صح أم خطأ</h1>
+          <div class="meta">اختبر معلوماتك — أجب بسرعة لتحصل على نقاط أعلى</div>
+        </div>
+        <div class="center">
+          <div class="small">السؤال <span id="qn">0</span>/<span id="total">0</span></div>
+        </div>
+      </header>
+
+      <main>
+        <div class="question-area">
+          <div class="q-text" id="question">جارٍ التحميل...</div>
+          <div class="controls">
+            <button class="btn btn-true" id="btnTrue">صح</button>
+            <button class="btn btn-false" id="btnFalse">خطأ</button>
+          </div>
+
+          <div class="progress" aria-hidden="true">
+            <i id="progressBar"></i>
+          </div>
+
+          <div class="status">
+            <div class="small">النتيجة: <strong id="score">0</strong></div>
+            <div class="small">الوقت المتبقي: <strong id="timer">--</strong></div>
+          </div>
+
+          <div class="feedback" id="feedback"></div>
+        </div>
+
+        <div class="footer">
+          <div>
+            <button class="ghost" id="btnNext">التالي</button>
+            <button class="ghost" id="btnRestart">إعادة</button>
+          </div>
+          <div class="small">تقدم: <strong id="percent">0%</strong></div>
+        </div>
+
+        <div class="end-screen" id="endScreen">
+          <div class="big-score" id="finalScore">0</div>
+          <div>انتهت اللعبة! تَبَّقى <span id="finalCorrect">0</span> إجابات صحيحة من <span id="finalTotal">0</span></div>
+          <div>
+            <button class="ghost" id="playAgain">العب مرة أخرى</button>
+          </div>
+        </div>
+
+      </main>
+
+    </div>
+  </div>
+
+  <script>
+    // قاعدة أسئلة - عدّلها كيفما تحب
+    const questions = [
+      { q: 'الشمس هي نجم وليست كوكب.', a: true },
+      { q: 'العاصمة الحالية للجزائر هي وهران.', a: false },
+      { q: 'الماء يغلي عند 100 درجة مئوية عند مستوى سطح البحر.', a: true },
+      { q: 'الإنسان لديه خمسة أحاسيس فقط.', a: false },
+      { q: 'اللغة العربية تكتب من اليمين إلى اليسار.', a: true },
+      { q: 'اكسيد الكربون صيغته CO2.', a: true },
+      { q: 'القمر ينتج ضوءه الخاص.', a: false },
+      { q: 'أقرب كوكب للشمس هو عطارد.', a: true },
+      { q: 'الأسماك جميعها تمتص الأكسجين بواسطة الرئتين.', a: false },
+      { q: 'قارة أفريقيا تقع في نصف الكرة الشمالي والجنوبي.', a: true }
+    ];
+
+    // إعدادات اللعبة
+    const total = questions.length;
+    let index = 0;
+    let score = 0;
+    let timerValue = 12; // ثواني لكل سؤال
+    let timerInterval = null;
+
+    // عناصر DOM
+    const qnEl = document.getElementById('qn');
+    const totalEl = document.getElementById('total');
+    const questionEl = document.getElementById('question');
+    const btnTrue = document.getElementById('btnTrue');
+    const btnFalse = document.getElementById('btnFalse');
+    const progressBar = document.getElementById('progressBar');
+    const scoreEl = document.getElementById('score');
+    const timerEl = document.getElementById('timer');
+    const feedbackEl = document.getElementById('feedback');
+    const percentEl = document.getElementById('percent');
+    const btnNext = document.getElementById('btnNext');
+    const btnRestart = document.getElementById('btnRestart');
+    const endScreen = document.getElementById('endScreen');
+    const finalScore = document.getElementById('finalScore');
+    const finalCorrect = document.getElementById('finalCorrect');
+    const finalTotal = document.getElementById('finalTotal');
+    const playAgain = document.getElementById('playAgain');
+
+    // تهيئة
+    function init(){
+      totalEl.textContent = total;
+      qnEl.textContent = index + 1;
+      scoreEl.textContent = score;
+      finalTotal.textContent = total;
+      hideEnd();
+      renderQuestion();
+    }
+
+    function renderQuestion(){
+      if(index >= total){
+        finishGame();
+        return;
+      }
+      const item = questions[index];
+      questionEl.textContent = item.q;
+      qnEl.textContent = index + 1;
+      updateProgress();
+      resetFeedback();
+      startTimer();
+    }
+
+    function updateProgress(){
+      const pct = Math.round((index ) / total * 100);
+      progressBar.style.width = pct + '%';
+      percentEl.textContent = pct + '%';
+    }
+
+    function startTimer(){
+      clearInterval(timerInterval);
+      let t = timerValue;
+      timerEl.textContent = t + 's';
+      timerInterval = setInterval(()=>{
+        t -= 1;
+        timerEl.textContent = t + 's';
+        if(t <= 0){
+          clearInterval(timerInterval);
+          handleAnswer(null); // انتهى الوقت -> خطأ
+        }
+      },1000);
+    }
+
+    function stopTimer(){ clearInterval(timerInterval); }
+
+    function resetFeedback(){ feedbackEl.style.display = 'none'; feedbackEl.className = 'feedback'; }
+
+    function handleAnswer(choice){
+      stopTimer();
+      const correct = questions[index].a;
+      const userAnswered = (choice !== null);
+      const isCorrect = (userAnswered && choice === correct);
+
+      if(isCorrect){
+        score += 10; // نقاط
+        scoreEl.textContent = score;
+        feedbackEl.textContent = 'إجابة صحيحة +10 نقاط!';
+        feedbackEl.classList.add('good');
+      } else {
+        feedbackEl.textContent = userAnswered ? 'إجابة خاطئة.' : 'انتهى الوقت!';
+        feedbackEl.classList.add('bad');
+      }
+      feedbackEl.style.display = 'block';
+
+      // تفعيل/تعطيل الأزرار مؤقتًا
+      btnTrue.disabled = true; btnFalse.disabled = true;
+      setTimeout(()=>{
+        btnTrue.disabled = false; btnFalse.disabled = false;
+        index += 1;
+        renderQuestion();
+      }, 900);
+    }
+
+    function finishGame(){
+      hideQuestionArea();
+      endScreen.style.display = 'flex';
+      finalScore.textContent = score;
+      finalCorrect.textContent = Math.round(score / 10);
+      finalTotal.textContent = total;
+      progressBar.style.width = '100%';
+      percentEl.textContent = '100%';
+    }
+
+    function hideQuestionArea(){
+      document.querySelector('.question-area').style.display = 'none';
+      document.querySelector('.footer').style.display = 'none';
+    }
+
+    function hideEnd(){
+      document.querySelector('.question-area').style.display = 'block';
+      document.querySelector('.footer').style.display = 'flex';
+      endScreen.style.display = 'none';
+    }
+
+    // أحداث
+    btnTrue.addEventListener('click', ()=> handleAnswer(true));
+    btnFalse.addEventListener('click', ()=> handleAnswer(false));
+    btnNext.addEventListener('click', ()=>{ stopTimer(); index +=1; renderQuestion(); });
+    btnRestart.addEventListener('click', ()=>{ location.reload(); });
+    playAgain.addEventListener('click', ()=>{ location.reload(); });
+
+    // بدء اللعبة
+    init();
+
+    // نصيحة للمطور: يمكنك إضافة اختيار ترتيب عشوائي للأسئلة، حفظ أعلى نتيجة في localStorage، أو وقت أقصر لزيادة الصعوبة.
+  </script>
+</body>
+</html>
